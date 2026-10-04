@@ -34,7 +34,7 @@ Where Pay'm's official docs are wrong, this file gives the value that works.
 3. **NatCash rejects decimal amounts.** `montant: 150.15` → `503
    ERR_PARAMETERS_INVALID`. Always send **whole gourdes** (`Math.ceil`). MonCash
    accepts decimals, but round for both.
-4. **Webhooks arrived in 2026**, and polling is still the fallback. Use the
+4. **Webhooks are the trigger, polling is the fallback.** Use the
    webhook as a trigger, then call `/api/paiement-verify` to learn a payment succeeded,
    from the client AND a server cron.
 5. **Cash-in reference field is `refference_id`** (double `f`). It's `reference`

@@ -25,7 +25,7 @@ different problems:
   → full reference: [references/moncash-native.md](references/moncash-native.md)
 - **Pay'm**: an aggregator that exposes **MonCash + NatCash + Kashpaw** through
   one API, with a signed payout flow. Easier onboarding, one integration for
-  three rails, but ~3% fee and no sandbox. Webhooks arrived in 2026; the
+  three rails, but ~3% fee and no sandbox. It sends webhooks; the
   convention is below.
   → full reference: [references/paym.md](references/paym.md)
 
@@ -150,7 +150,7 @@ your backend: verifyPayment (client poll + cron) → paid?
 **Pay'm**
 - Auth header is **`x-access-token`, not `Authorization: Bearer`** (docs are wrong → 401).
 - **NatCash rejects decimal amounts**, always send whole gourdes (`Math.ceil`), min 20 HTG.
-- **Webhooks exist** (added 2026). `X-Webhook-Signature: sha256=<hex>`,
+- **Webhooks:** `X-Webhook-Signature: sha256=<hex>`,
   HMAC-SHA256 of the **raw JSON body** keyed with `client_secret`. Two events:
   `transaction.created`, always unpaid, and `transaction.status_changed`, where
   `new_status: "ok"` means settled. Nothing signs a timestamp, so a delivery can
