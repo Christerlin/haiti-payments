@@ -9,7 +9,8 @@ description: >-
   top-up, recharge, wallet, subscription, voucher, or payout flow that touches
   MonCash, NatCash, Kashpaw, Pay'm, Digicel money, or accepting/sending money in
   Haiti or in gourdes (HTG), even if they don't name the exact provider. Covers
-  OAuth, create-payment + redirect, payment verification/polling, HMAC-signed
+  OAuth, create-payment + redirect, USSD payment prompts on the customer's
+  phone (moncash_ussd / natcash_ussd), payment verification/polling, HMAC-signed
   withdrawals, prepaid balances, webhooks, idempotency, and the money-safety
   patterns plus real-world API quirks the official docs get wrong.
 license: MIT
@@ -171,6 +172,14 @@ your backend: verifyPayment (client poll + cron) → paid?
   a generic failure invites a retry that spends their one-time code and then
   trips your own rate limiter.
 - The cash-in reference field is misspelled **`refference_id`** (double `f`).
+- **Payment prompt on the phone (USSD push):** `payment_method: "moncash_ussd"` or
+  `"natcash_ussd"` plus `phone_number: "509XXXXXXXX"` on the same create endpoint.
+  `url` comes back `null`; `transaction_id` alone proves the prompt left. Same
+  webhook + `paiement-verify` confirmation. Rate-limit prompts per number and per
+  account (someone else's phone can be targeted). Details and what is still
+  unverified: [references/paym.md](references/paym.md) §4.3.
+- A webhook's `reference_id` has carried Pay'm's own `transaction_id` instead of
+  yours: look the order up by both (§4.4).
 - Payout is a **3-step HMAC** flow; the prepaid payout account must be
   **activated in the dashboard and funded** or you get `NO_PREPAID_ACCOUNT` / `empty`.
 

@@ -8,7 +8,7 @@ Where Pay'm's official docs are wrong, this file gives the value that works.
 1. Base URL & credentials
 2. The 6 things that will bite you
 3. Payment methods & fees
-4. Cash-in: create → redirect → verify (poll)
+4. Cash-in: create → redirect → verify (poll); USSD prompt (§4.3); webhooks (§4.4)
 5. Cash-out: 3-step HMAC payout
 6. Error codes
 7. Reference Node.js helpers
@@ -52,6 +52,7 @@ Where Pay'm's official docs are wrong, this file gives the value that works.
 | `natcash` | ✅ | ✅ |
 | `kashpaw` | ✅ | ❌ |
 | `all` | ✅ (customer picks on Pay'm's page) | — |
+| `moncash_ussd` / `natcash_ussd` | ✅ prompt on the phone, no page (§4.3) | — |
 
 - Cash-in fee ≈ **3 %** (customer pays 1000 HTG → merchant balance gets 970).
 - Minimum cash-in: **20 HTG**.
@@ -97,6 +98,55 @@ not knowable per transaction. Payouts do report theirs.
 - Poll ~every 2.5–3 s from the client after redirect, **and** run a server cron
   (~every 2 min) that re-verifies still-pending orders.
 - Deliver via an **atomic claim** (pending→paid) so client + cron don't double-deliver.
+
+---
+
+### 4.3 Payment prompt on the customer's phone (USSD push)
+From Pay'm's documentation 1.6 (read 2026-12-01). Same endpoint, no payment page:
+the customer gets a USSD prompt on their phone and types their PIN.
+```json
+{ "client_id": "pp_xxx", "refference_id": "ORDER-000123", "montant": 200,
+  "payment_method": "moncash_ussd", "phone_number": "50912345678" }
+```
+- `payment_method`: `moncash_ussd` | `natcash_ussd`. **Kashpaw has no prompt.**
+- `phone_number`: **required**, `509XXXXXXXX`, no `+`.
+- `montant`: whole gourdes, `>= 20`, as for any collection.
+- Response: **`url` is always `null`**. `transaction_id` is the only sign the
+  prompt left. No `transaction_id` means Pay'm did not send it, nearly always
+  because of the number: log the body and offer the page flow (same method
+  without `_ussd`) as the fallback.
+- Confirmation is unchanged: webhook `transaction.status_changed` with
+  `new_status: "ok"` (`method: "moncash_ussd"`) as the trigger, then
+  `paiement-verify` decides. Documentation 1.7 says `paiement-verify` also
+  accepts `transaction_id` in place of `refference_id`.
+- **Abuse:** a prompt lands on a phone whose owner did not necessarily ask for
+  it. Rate-limit it: e.g. at most 3 prompts per number per 10 minutes whoever
+  asks, and at most 2 different numbers per account per week. Put it behind a
+  kill switch that starts off.
+- UI: once sent, say « check your phone and type your code », poll, and never
+  show "failed" while it is still pending. After a few minutes show "not seen
+  yet" with a button to pay on the page instead.
+- **Not yet verified live** (no sandbox): the exact shape of a refusal (wrong
+  number, no wallet), how long the prompt takes to arrive, and what
+  `paiement-verify` returns in `method`. A fully paid prompt had not been
+  observed as of 2026-12. Test with 20 HTG on your own phone first and record
+  what you see here.
+
+### 4.4 Webhooks
+- Header `X-Webhook-Signature: sha256=<hex>`: HMAC-SHA256 of the **raw JSON
+  body** keyed with `client_secret`. Compare with `timingSafeEqual`; in
+  production refuse every delivery when the secret is missing.
+- Events: `transaction.created` (always unpaid, ignore) and
+  `transaction.status_changed` (`new_status: "ok"` = settled).
+- Nothing signs a timestamp, so a delivery can be replayed for ever. Harmless if
+  the webhook only triggers a `paiement-verify` call and never decides on the
+  money itself.
+- **`transaction.reference_id` is not always your reference.** On 2026-11-15 a
+  settlement arrived carrying Pay'm's own `transaction_id` there. Look the order
+  up by your reference **and** by the stored provider transaction id, or a paid
+  order is dropped as unknown.
+- Payouts carry the same kind of reference: check the order is a collection
+  before calling `paiement-verify`.
 
 ---
 
